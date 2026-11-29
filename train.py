@@ -6,16 +6,22 @@ from agent import QLearningAgent
 from environment import WarehouseEnvironment
 
 
-EPISODES = 5000
+EPISODES = 1_000_000
+REPORT_EVERY = 50_000
 
 
 def main():
     env = WarehouseEnvironment()
-    agent = QLearningAgent(grid_size=env.grid_size)
+
+    agent = QLearningAgent(
+        grid_size=env.grid_size,
+        num_layouts=len(env.LAYOUTS),
+    )
 
     rewards_per_episode = []
     steps_per_episode = []
     successes = []
+    layouts_used = []
 
     for episode in range(EPISODES):
         state = env.reset()
@@ -46,14 +52,19 @@ def main():
         rewards_per_episode.append(total_reward)
         steps_per_episode.append(env.steps)
         successes.append(int(success))
+        layouts_used.append(env.layout_id)
 
-        if (episode + 1) % 500 == 0:
-            recent_success_rate = np.mean(successes[-500:]) * 100
+        if (episode + 1) % REPORT_EVERY == 0:
+            recent_success_rate = np.mean(
+                successes[-REPORT_EVERY:]
+            ) * 100
 
             print(
                 f"Episode {episode + 1}/{EPISODES} | "
-                f"Reward: {total_reward:6.1f} | "
-                f"Steps: {env.steps:3} | "
+                f"Avg reward: "
+                f"{np.mean(rewards_per_episode[-REPORT_EVERY:]):6.2f} | "
+                f"Avg steps: "
+                f"{np.mean(steps_per_episode[-REPORT_EVERY:]):6.2f} | "
                 f"Success rate: {recent_success_rate:5.1f}% | "
                 f"Epsilon: {agent.epsilon:.3f}"
             )
@@ -61,14 +72,26 @@ def main():
     Path("models").mkdir(exist_ok=True)
     Path("data").mkdir(exist_ok=True)
 
-    np.save("models/q_table.npy", agent.q_table)
-    np.save("data/rewards.npy", np.array(rewards_per_episode))
-    np.save("data/steps.npy", np.array(steps_per_episode))
-    np.save("data/successes.npy", np.array(successes))
+    np.save("models/multi_layout_q_table.npy", agent.q_table)
+    np.save(
+        "data/multi_layout_rewards.npy",
+        np.array(rewards_per_episode),
+    )
+    np.save(
+        "data/multi_layout_steps.npy",
+        np.array(steps_per_episode),
+    )
+    np.save(
+        "data/multi_layout_successes.npy",
+        np.array(successes),
+    )
+    np.save(
+        "data/multi_layout_ids.npy",
+        np.array(layouts_used),
+    )
 
-    print("\nTraining complete.")
-    print("Saved Q-table to models/q_table.npy")
-    print("Saved training metrics to data/")
+    print("\nMulti-layout training complete.")
+    print("Saved model to models/multi_layout_q_table.npy")
 
 
 if __name__ == "__main__":

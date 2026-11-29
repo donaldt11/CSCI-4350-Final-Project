@@ -6,16 +6,16 @@ from agent import QLearningAgent
 from environment import WarehouseEnvironment
 
 
-EVALUATION_EPISODES = 100
+EVALUATION_EPISODES_PER_LAYOUT = 500
 
 
-def evaluate_trained_agent(env, agent):
+def evaluate_trained_agent(env, agent, layout_id):
     successes = 0
     rewards = []
     successful_steps = []
 
-    for _ in range(EVALUATION_EPISODES):
-        state = env.reset()
+    for _ in range(EVALUATION_EPISODES_PER_LAYOUT):
+        state = env.reset(layout_id=layout_id)
         done = False
         total_reward = 0
         success = False
@@ -37,19 +37,19 @@ def evaluate_trained_agent(env, agent):
     return successes, rewards, successful_steps
 
 
-def evaluate_random_agent(env):
-    random_generator = random.Random(42)
+def evaluate_random_agent(env, layout_id):
+    generator = random.Random(42 + layout_id)
 
     successes = 0
     rewards = []
 
-    for _ in range(EVALUATION_EPISODES):
-        env.reset()
+    for _ in range(EVALUATION_EPISODES_PER_LAYOUT):
+        env.reset(layout_id=layout_id)
         done = False
         total_reward = 0
 
         while not done:
-            action = random_generator.randint(0, 5)
+            action = generator.randint(0, 5)
             _, reward, done = env.step(action)
             total_reward += reward
 
@@ -61,44 +61,42 @@ def evaluate_random_agent(env):
     return successes, rewards
 
 
-def print_trained_results(successes, rewards, successful_steps):
-    print("\nTrained Q-learning robot")
-    print(
-        f"Success rate: "
-        f"{successes / EVALUATION_EPISODES * 100:.1f}%"
-    )
-    print(f"Average reward: {np.mean(rewards):.2f}")
-
-    if successful_steps:
-        print(
-            "Average successful-delivery steps: "
-            f"{np.mean(successful_steps):.2f}"
-        )
-
-
-def print_random_results(successes, rewards):
-    print("\nRandom robot baseline")
-    print(
-        f"Success rate: "
-        f"{successes / EVALUATION_EPISODES * 100:.1f}%"
-    )
-    print(f"Average reward: {np.mean(rewards):.2f}")
-
-
 def main():
     env = WarehouseEnvironment()
 
-    trained_agent = QLearningAgent(
+    agent = QLearningAgent(
         grid_size=env.grid_size,
+        num_layouts=len(env.LAYOUTS),
         epsilon=0.0,
     )
-    trained_agent.q_table = np.load("models/q_table.npy")
+    agent.q_table = np.load("models/multi_layout_q_table.npy")
 
-    trained_results = evaluate_trained_agent(env, trained_agent)
-    random_results = evaluate_random_agent(env)
+    for layout_id in env.LAYOUTS:
+        trained = evaluate_trained_agent(env, agent, layout_id)
+        random_baseline = evaluate_random_agent(env, layout_id)
 
-    print_trained_results(*trained_results)
-    print_random_results(*random_results)
+        successes, rewards, steps = trained
+        random_successes, random_rewards = random_baseline
+
+        print(f"\nLayout {layout_id} - Trained Q-learning robot")
+        print(
+            f"Success rate: "
+            f"{successes / EVALUATION_EPISODES_PER_LAYOUT * 100:.1f}%"
+        )
+        print(f"Average reward: {np.mean(rewards):.2f}")
+
+        if steps:
+            print(
+                "Average successful-delivery steps: "
+                f"{np.mean(steps):.2f}"
+            )
+
+        print(f"\nLayout {layout_id} - Random robot baseline")
+        print(
+            f"Success rate: "
+            f"{random_successes / EVALUATION_EPISODES_PER_LAYOUT * 100:.1f}%"
+        )
+        print(f"Average reward: {np.mean(random_rewards):.2f}")
 
 
 if __name__ == "__main__":
