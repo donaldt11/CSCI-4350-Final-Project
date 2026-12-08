@@ -218,3 +218,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Warehouse project generated files
+models/
+data/
+outputs/
+*.docx
